@@ -4,11 +4,12 @@ import { getPool } from "../src/lib/db";
 import { migrate } from "../src/lib/migrate";
 import { progressReport } from "../src/lib/progress";
 import { seed } from "../src/lib/seed";
-import { completeSession, getSession, logSet } from "../src/lib/sessions";
+import { HttpError } from "../src/lib/errors";
+import { completeSession, getSession, logSet, updateSession } from "../src/lib/sessions";
 
 const url = process.env.DATABASE_URL;
 
-describe("database", { skip: url ? false : "DATABASE_URL is not set" }, () => {
+describe("database", { skip: url ? false : "DATABASE_URL is not set", concurrency: 1 }, () => {
   const pool = url ? getPool() : null;
 
   before(async () => {
@@ -55,5 +56,44 @@ describe("database", { skip: url ? false : "DATABASE_URL is not set" }, () => {
     assert.equal(again?.rpe, 6);
     assert.equal(again?.athleteNote, "Shoulder quiet.");
     assert.ok(again?.completedAt);
+  });
+
+  it("rejects a fractional duration instead of failing in the database", async () => {
+    assert.ok(pool);
+    await assert.rejects(
+      () =>
+        logSet(pool, "2026-12-14-strength", {
+          exerciseKey: "goblet-squat",
+          setIndex: 1,
+          durationSec: 90.5,
+        }),
+      (error: unknown) => error instanceof HttpError && error.status === 400,
+    );
+  });
+
+  it("renames a duplicated 40-character exercise key instead of hanging", async () => {
+    assert.ok(pool);
+    const key = "k".repeat(40);
+    const updated = await updateSession(pool, "2026-12-18-run", {
+      title: "Easy run",
+      venue: "Life Time",
+      kind: "run",
+      summary: "Edited in a test.",
+      coachNote: "",
+      includeWarmup: true,
+      blocks: [
+        {
+          name: "Run",
+          exercises: [
+            { key, name: "One", log: "segment", sets: 1, distance: "1 mi" },
+            { key, name: "Two", log: "segment", sets: 1, distance: "1 mi" },
+          ],
+        },
+      ],
+    });
+    const keys = updated.blocks.flatMap((block) => block.exercises.map((exercise) => exercise.key));
+    assert.equal(keys.length, 2);
+    assert.equal(new Set(keys).size, 2);
+    assert.ok(keys.every((item) => item.length <= 40));
   });
 });

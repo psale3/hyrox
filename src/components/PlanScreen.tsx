@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { addDays, formatLong, formatMonth, formatWeekday, mondayOf } from "../lib/dates";
+import { addDays, formatLong, formatMonth, formatWeekday, localIsoDate, mondayOf } from "../lib/dates";
 import type { Program, SessionKind, SessionSummary } from "../lib/types";
 import { api, friendlyError } from "./api";
+import { LoadError } from "./LoadError";
 
 type Day = { date: string; sessions: SessionSummary[] };
 type Week = { weekOf: string; phase: string; label: string; note: string | null; days: Day[] };
@@ -15,6 +16,7 @@ const ADD_KINDS: SessionKind[] = ["strength", "run", "stations", "long-run", "be
 
 export function PlanScreen() {
   const router = useRouter();
+  const [attempt, setAttempt] = useState(0);
   const [plan, setPlan] = useState<PlanResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<"week" | "month">("week");
@@ -24,22 +26,36 @@ export function PlanScreen() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    let cancel = false;
     api<PlanResponse>("/api/plan")
       .then((data) => {
+        if (cancel) return;
         setPlan(data);
-        const today = localDate();
+        setError(null);
+        const today = localIsoDate(new Date());
         const found = data.weeks.findIndex((week) => week.weekOf === mondayOf(today));
         setIndex(found >= 0 ? found : 0);
         setMonth(today.slice(0, 7));
         setPicked(today);
       })
-      .catch((caught) => setError(friendlyError(caught)));
-  }, []);
+      .catch((caught) => {
+        if (!cancel) setError(friendlyError(caught));
+      });
+    return () => {
+      cancel = true;
+    };
+  }, [attempt]);
 
   const week = plan?.weeks[index];
   const monthDays = useMemo(() => (plan && month ? buildMonth(plan, month) : []), [plan, month]);
 
-  if (!plan || !week) return error ? <p className="error">{error}</p> : <p className="muted">Loading the plan…</p>;
+  if (!plan || !week) {
+    return error ? (
+      <LoadError message={error} onRetry={() => setAttempt((value) => value + 1)} />
+    ) : (
+      <p className="muted">Loading the plan…</p>
+    );
+  }
 
   async function add(date: string, kind: SessionKind) {
     setBusy(true);
@@ -104,7 +120,7 @@ export function PlanScreen() {
               <DayRow key={day.date} day={day} />
             ))}
           </div>
-          <AddRow days={week.days} busy={busy} onAdd={add} />
+          <AddRow key={week.weekOf} days={week.days} busy={busy} onAdd={add} />
         </>
       ) : null}
 
@@ -130,7 +146,7 @@ export function PlanScreen() {
                 <button
                   key={cell.date}
                   type="button"
-                  className={`${cell.session ? "has" : ""} ${cell.session?.completedAt ? "done" : ""} ${picked === cell.date ? "selected" : ""}`}
+                  className={`${cell.has ? "has" : ""} ${cell.done ? "done" : ""} ${picked === cell.date ? "selected" : ""}`}
                   onClick={() => setPicked(cell.date)}
                 >
                   {Number(cell.date.slice(8))}
@@ -233,24 +249,29 @@ function PickedDay({
   busy: boolean;
   onAdd: (date: string, kind: SessionKind) => void;
 }) {
-  const session = plan.weeks.flatMap((week) => week.days).find((day) => day.date === date)?.sessions[0];
-  if (!session) {
-    return (
-      <div className="card">
-        <h2>{formatLong(date)}</h2>
-        <p>Rest day.</p>
-        <button className="btn" type="button" disabled={busy} onClick={() => onAdd(date, "run")}>
-          Add an easy run
-        </button>
-      </div>
-    );
-  }
+  const sessions = plan.weeks.flatMap((week) => week.days).find((day) => day.date === date)?.sessions ?? [];
   return (
-    <Link className="card" href={`/session/${session.id}`} style={{ display: "block", textDecoration: "none", color: "inherit" }}>
-      <p className="kicker">{formatLong(date)}</p>
-      <h2>{session.title}</h2>
-      <p className="muted">{session.summary}</p>
-    </Link>
+    <div className="card stack">
+      <h2>{formatLong(date)}</h2>
+      {sessions.length === 0 ? (
+        <>
+          <p>Rest day.</p>
+          <button className="btn" type="button" disabled={busy} onClick={() => onAdd(date, "run")}>
+            Add an easy run
+          </button>
+        </>
+      ) : (
+        sessions.map((session) => (
+          <p key={session.id}>
+            <Link className="tap-link" href={`/session/${session.id}`}>
+              {session.title}
+            </Link>
+            {session.completedAt ? <span className="muted"> · done</span> : null}
+            {session.summary ? <span className="small muted"> — {session.summary}</span> : null}
+          </p>
+        ))
+      )}
+    </div>
   );
 }
 
@@ -258,13 +279,19 @@ function buildMonth(plan: PlanResponse, month: string) {
   const first = `${month}-01`;
   const [year, monthNumber] = month.split("-").map(Number);
   const count = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-  const byDate = new Map(plan.weeks.flatMap((week) => week.days.map((day) => [day.date, day.sessions[0] ?? null])));
+  const byDate = new Map(plan.weeks.flatMap((week) => week.days.map((day) => [day.date, day.sessions])));
   const lead = (new Date(Date.UTC(year, monthNumber - 1, 1)).getUTCDay() + 6) % 7;
-  const cells: { key: string; date: string | null; session: SessionSummary | null }[] = [];
-  for (let i = 0; i < lead; i += 1) cells.push({ key: `pad-${i}`, date: null, session: null });
+  const cells: { key: string; date: string | null; has: boolean; done: boolean }[] = [];
+  for (let i = 0; i < lead; i += 1) cells.push({ key: `pad-${i}`, date: null, has: false, done: false });
   for (let day = 1; day <= count; day += 1) {
     const date = addDays(first, day - 1);
-    cells.push({ key: date, date, session: byDate.get(date) ?? null });
+    const sessions = byDate.get(date) ?? [];
+    cells.push({
+      key: date,
+      date,
+      has: sessions.length > 0,
+      done: sessions.length > 0 && sessions.every((session) => session.completedAt),
+    });
   }
   return cells;
 }
@@ -275,7 +302,3 @@ function shiftMonth(month: string, delta: number): string {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-function localDate(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}

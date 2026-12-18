@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireUser } from "../../../../lib/auth";
 import { boot } from "../../../../lib/boot";
-import { json, publicOrigin } from "../../../../lib/http";
+import { publicOrigin } from "../../../../lib/http";
 import { authorizeUrl, stravaSecret } from "../../../../lib/strava";
 
 export const dynamic = "force-dynamic";
@@ -11,14 +11,14 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
   const user = await requireUser(request);
   if (user instanceof Response) return user;
+  const origin = publicOrigin(request);
+  if (!stravaSecret()) return new Response(missingSecretPage(), { headers: htmlHeaders() });
   try {
     await boot();
   } catch {
-    return json({ error: "database_unavailable" }, 503);
+    return NextResponse.redirect(`${origin}/progress?strava=unavailable`);
   }
-  if (!stravaSecret()) return new Response(missingSecretPage(), { headers: htmlHeaders() });
   const state = randomBytes(16).toString("hex");
-  const origin = publicOrigin(request);
   const response = NextResponse.redirect(authorizeUrl(origin, state));
   response.cookies.set("hyrox_strava_state", state, {
     httpOnly: true,

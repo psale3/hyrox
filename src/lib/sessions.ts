@@ -1,8 +1,9 @@
 import type { Pool } from "pg";
-import { isIsoDate } from "./dates";
+import { withTransaction } from "./db";
+import { isIsoDate, phaseOn } from "./dates";
 import { HttpError } from "./errors";
 import { effortDetail, isRunKey, pacePerMile } from "./format";
-import { targetRunMeters } from "./plan-files";
+import { loadProgram, targetRunMeters } from "./plan-files";
 import {
   SESSION_KINDS,
   type Block,
@@ -136,26 +137,27 @@ export async function updatePlanSession(pool: Pool, session: SessionPlan): Promi
   return (result.rowCount ?? 0) > 0;
 }
 
-export async function createSession(
-  pool: Pool,
-  input: { date: string; kind: string; title?: string },
-): Promise<SessionView> {
-  if (!isIsoDate(input.date)) throw new HttpError(400, "date must be YYYY-MM-DD");
-  if (!isKind(input.kind)) throw new HttpError(400, "unknown session kind");
-  const title = clip(input.title?.trim() || defaultTitle(input.kind), 120);
-  const id = await uniqueId(pool, `${input.date}-${input.kind}`);
-  const phase = phaseForDate(input.date);
+export async function createSession(pool: Pool, body: unknown): Promise<SessionView> {
+  const record = asRecord(body);
+  const date = String(record.date ?? "");
+  const kind = String(record.kind ?? "");
+  if (!isIsoDate(date)) throw new HttpError(400, "date must be YYYY-MM-DD");
+  if (!isKind(kind)) throw new HttpError(400, "unknown session kind");
+  const requested = record.title == null ? "" : String(record.title).trim();
+  const title = clip(requested || defaultTitle(kind), 120);
+  const id = await uniqueId(pool, `${date}-${kind}`);
+  const phase = phaseForNewSession(date);
   const plan: SessionPlan = {
     id,
-    date: input.date,
+    date,
     phase,
-    kind: input.kind,
+    kind,
     title,
-    venue: defaultVenue(input.kind),
+    venue: defaultVenue(kind),
     summary: "Added on the phone.",
     coachNote: "",
     includeWarmup: true,
-    blocks: [{ name: "Work", exercises: [starterExercise(input.kind)] }],
+    blocks: [{ name: "Work", exercises: [starterExercise(kind)] }],
   };
   await insertPlanSession(pool, plan, "ui", true);
   const created = await getSession(pool, id);
@@ -193,13 +195,17 @@ export async function updateSession(
 }
 
 export async function deleteSession(pool: Pool, id: string, force: boolean): Promise<void> {
-  const existing = await pool.query("SELECT id FROM sessions WHERE id = $1", [id]);
-  if (!existing.rowCount) throw new HttpError(404, "session not found");
-  const logs = await pool.query("SELECT 1 FROM set_logs WHERE session_id = $1 LIMIT 1", [id]);
-  if (logs.rowCount && !force) {
-    throw new HttpError(409, "session has logs; pass force to delete them too");
-  }
-  await pool.query("DELETE FROM sessions WHERE id = $1", [id]);
+  await withTransaction(pool, async (client) => {
+    const existing = await client.query("SELECT id FROM sessions WHERE id = $1 FOR UPDATE", [id]);
+    if (!existing.rowCount) throw new HttpError(404, "session not found");
+    if (!force) {
+      const logs = await client.query("SELECT 1 FROM set_logs WHERE session_id = $1 LIMIT 1", [id]);
+      if (logs.rowCount) {
+        throw new HttpError(409, "session has logs; pass force to delete them too");
+      }
+    }
+    await client.query("DELETE FROM sessions WHERE id = $1", [id]);
+  });
 }
 
 export async function logSet(pool: Pool, sessionId: string, body: unknown): Promise<SessionView> {
@@ -440,15 +446,21 @@ function readLog(body: unknown) {
   const record = asRecord(body);
   const exerciseKey = String(record.exerciseKey ?? "");
   if (!/^[a-z0-9-]{1,40}$/.test(exerciseKey)) throw new HttpError(400, "bad exercise");
+  const weight = optionalNumber(record.weight, 0, 2000, "weight");
+  const distance = optionalNumber(record.distance, 0, 100000, "distance");
+  const weightUnit = weightUnitOf(record.weightUnit);
+  const distanceUnit = distanceUnitOf(record.distanceUnit);
+  if (weight != null && weightUnit == null) throw new HttpError(400, "weight unit must be lb or kg");
+  if (distance != null && distanceUnit == null) throw new HttpError(400, "distance unit must be m, km, or mi");
   return {
     exerciseKey,
     setIndex: Number(record.setIndex),
-    weight: optionalNumber(record.weight, 0, 2000, "weight"),
-    weightUnit: record.weightUnit == null ? "lb" : clip(String(record.weightUnit), 8),
+    weight,
+    weightUnit: weight == null ? "lb" : weightUnit,
     reps: optionalNumber(record.reps, 0, 500, "reps"),
-    distance: optionalNumber(record.distance, 0, 100000, "distance"),
-    distanceUnit: record.distanceUnit == null ? null : clip(String(record.distanceUnit), 8),
-    durationSec: optionalNumber(record.durationSec, 0, 6 * 3600, "time"),
+    distance,
+    distanceUnit: distance == null ? null : distanceUnit,
+    durationSec: optionalInteger(record.durationSec, 0, 6 * 3600, "time"),
   };
 }
 
@@ -500,7 +512,7 @@ function readExercise(value: unknown, keys: Set<string>): Exercise {
   if (!name) throw new HttpError(400, "every exercise needs a name");
   let key = String(record.key ?? "").trim();
   if (!/^[a-z0-9-]{1,40}$/.test(key)) key = slug(name);
-  while (keys.has(key)) key = `${key}-2`.slice(0, 40);
+  key = uniqueExerciseKey(key, keys);
   keys.add(key);
   const log = record.log === "segment" ? "segment" : record.log === "strength" ? "strength" : null;
   if (!log) throw new HttpError(400, "log must be strength or segment");
@@ -579,21 +591,35 @@ function defaultVenue(kind: SessionKind): string {
   return "Life Time";
 }
 
-function phaseForDate(date: string): SessionPlan["phase"] {
-  if (date <= "2027-01-24") return "base";
-  if (date <= "2027-03-28") return "build";
-  if (date <= "2027-04-25") return "peak";
-  return "taper";
+export function phaseForNewSession(date: string): SessionPlan["phase"] {
+  const program = loadProgram();
+  const match = phaseOn(program, date);
+  if (match) return match.id;
+  const phases = program.phases;
+  if (phases.length === 0) return "base";
+  if (date < phases[0].start) return phases[0].id;
+  return phases[phases.length - 1].id;
+}
+
+export function uniqueExerciseKey(base: string, keys: Set<string>): string {
+  const root = base.slice(0, 40) || "exercise";
+  if (!keys.has(root)) return root;
+  for (let n = 2; n <= 999; n += 1) {
+    const suffix = `-${n}`;
+    const key = `${root.slice(0, 40 - suffix.length)}${suffix}`;
+    if (!keys.has(key)) return key;
+  }
+  throw new HttpError(400, "too many exercises with the same name");
 }
 
 async function uniqueId(pool: Pool, base: string): Promise<string> {
-  let id = base;
-  let n = 2;
-  while ((await pool.query("SELECT 1 FROM sessions WHERE id = $1", [id])).rowCount) {
-    id = `${base}-${n}`;
-    n += 1;
+  const root = base.slice(0, 72);
+  for (let n = 1; n <= 50; n += 1) {
+    const id = n === 1 ? root : `${root}-${n}`;
+    const existing = await pool.query("SELECT 1 FROM sessions WHERE id = $1", [id]);
+    if (!existing.rowCount) return id;
   }
-  return id;
+  throw new HttpError(409, "too many sessions on that day");
 }
 
 function optionalNumber(value: unknown, min: number, max: number, label: string): number | null {
@@ -603,6 +629,26 @@ function optionalNumber(value: unknown, min: number, max: number, label: string)
     throw new HttpError(400, `${label} is out of range`);
   }
   return number;
+}
+
+function optionalInteger(value: unknown, min: number, max: number, label: string): number | null {
+  const number = optionalNumber(value, min, max, label);
+  if (number != null && !Number.isInteger(number)) throw new HttpError(400, `${label} is out of range`);
+  return number;
+}
+
+function weightUnitOf(value: unknown): "lb" | "kg" | null {
+  if (value == null || value === "") return "lb";
+  const unit = String(value).trim().toLowerCase();
+  if (unit === "lb" || unit === "kg") return unit;
+  return null;
+}
+
+function distanceUnitOf(value: unknown): "m" | "km" | "mi" | null {
+  if (value == null || value === "") return null;
+  const unit = String(value).trim().toLowerCase();
+  if (unit === "m" || unit === "km" || unit === "mi") return unit;
+  return null;
 }
 
 function optionalText(value: unknown, max: number): string | undefined {

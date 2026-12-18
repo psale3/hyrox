@@ -99,3 +99,46 @@ export function effortDetail(log: {
 function trimNumber(value: number): string {
   return Number.isInteger(value) ? String(value) : String(Math.round(value * 10) / 10);
 }
+
+export type SetDraftInput = {
+  weight: string;
+  reps: string;
+  distance: string;
+  duration: string;
+};
+
+export type SetDraftResult =
+  | {
+      ok: true;
+      weight: number | null;
+      reps: number | null;
+      distance: number | null;
+      durationSec: number | null;
+    }
+  | { ok: false; error: string };
+
+/** Turn the gym-floor form into numbers. A bad time must not be stored as "no time". */
+export function readSetDraft(draft: SetDraftInput): SetDraftResult {
+  const durationText = draft.duration.trim();
+  const durationSec = durationText === "" ? null : parseDuration(durationText);
+  if (durationText !== "" && durationSec == null) {
+    return { ok: false, error: "Time should look like 90 or 1:30." };
+  }
+  const weight = draftNumber(draft.weight, "Weight");
+  const reps = draftNumber(draft.reps, "Reps");
+  const distance = draftNumber(draft.distance, "Distance");
+  if (!weight.ok) return weight;
+  if (!reps.ok) return reps;
+  if (!distance.ok) return distance;
+  return { ok: true, weight: weight.value, reps: reps.value, distance: distance.value, durationSec };
+}
+
+function draftNumber(
+  value: string,
+  label: string,
+): { ok: true; value: number | null } | { ok: false; error: string } {
+  if (value.trim() === "") return { ok: true, value: null };
+  const number = Number(value);
+  if (!Number.isFinite(number)) return { ok: false, error: `${label} needs to be a number.` };
+  return { ok: true, value: number };
+}

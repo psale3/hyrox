@@ -16,8 +16,8 @@ export function LineChart({ points }: { points: { label: string; value: number }
   return (
     <svg className="chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={points.map((point) => `${point.label} ${point.value}`).join(", ")}>
       <path d={path} fill="none" stroke="currentColor" strokeWidth="2.5" />
-      {coords.map((point) => (
-        <circle key={point.label} cx={point.x} cy={point.y} r="4" />
+      {coords.map((point, index) => (
+        <circle key={`${point.label}-${index}`} cx={point.x} cy={point.y} r="4" />
       ))}
     </svg>
   );
