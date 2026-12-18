@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, friendlyError } from "./api";
-import { formatDuration, parseDistance, parseDuration } from "../lib/format";
+import { formatDuration, parseDistance, readSetDraft } from "../lib/format";
 import type { Exercise, SessionView, SetLog } from "../lib/types";
 
 type Draft = { weight: string; reps: string; distance: string; duration: string };
@@ -83,17 +83,31 @@ export function SessionLogger({
           hint={session.hints[exercise.key]?.detail}
           busy={busy === exercise.key}
           onLog={async (setIndex, draft, restSec) => {
+            const parsed = readSetDraft(draft);
+            if (!parsed.ok) {
+              setError(parsed.error);
+              return false;
+            }
+            if (
+              parsed.weight == null &&
+              parsed.reps == null &&
+              parsed.distance == null &&
+              parsed.durationSec == null
+            ) {
+              setError("Enter at least one number.");
+              return false;
+            }
             const updated = await save(
               `/api/sessions/${session.id}/sets`,
               {
                 exerciseKey: exercise.key,
                 setIndex,
-                weight: draft.weight === "" ? null : Number(draft.weight),
+                weight: parsed.weight,
                 weightUnit: "lb",
-                reps: draft.reps === "" ? null : Number(draft.reps),
-                distance: draft.distance === "" ? null : Number(draft.distance),
-                distanceUnit: parseDistance(exercise.distance)?.unit ?? null,
-                durationSec: parseDuration(draft.duration),
+                reps: parsed.reps,
+                distance: parsed.distance,
+                distanceUnit: parsed.distance == null ? null : (parseDistance(exercise.distance)?.unit ?? null),
+                durationSec: parsed.durationSec,
               },
               exercise.key,
             );
@@ -169,9 +183,13 @@ function Warmup({
   onDone: (done: boolean) => void;
 }) {
   const [checks, setChecks] = useState<boolean[]>(() => exercises.map(() => done));
+  const lineup = exercises.join("\n");
   useEffect(() => {
-    setChecks((current) => exercises.map((_, index) => (done ? true : (current[index] ?? false))));
-  }, [done, exercises]);
+    setChecks((current) => {
+      if (current.length === exercises.length) return current;
+      return exercises.map((_, index) => (done ? true : Boolean(current[index])));
+    });
+  }, [lineup, done, exercises]);
   return (
     <section className="card">
       <div className="spread">
@@ -187,14 +205,24 @@ function Warmup({
             const next = checks.slice();
             next[index] = !next[index];
             setChecks(next);
-            if (next.every(Boolean)) onDone(true);
+            if (next.length > 0 && next.every(Boolean)) onDone(true);
+            else if (done) onDone(false);
           }}
         >
           <i>{checks[index] ? "✓" : ""}</i>
           {name}
         </button>
       ))}
-      <button className="btn-secondary" type="button" disabled={disabled} onClick={() => onDone(!done)}>
+      <button
+        className="btn-secondary"
+        type="button"
+        disabled={disabled}
+        onClick={() => {
+          const next = !done;
+          setChecks(exercises.map(() => next));
+          onDone(next);
+        }}
+      >
         {done ? "Warmup not done" : "Mark warmup done"}
       </button>
     </section>
@@ -223,20 +251,31 @@ function ExerciseCard({
   const active = editing ?? nextSet ?? null;
   const target = parseDistance(exercise.distance);
   const [draft, setDraft] = useState<Draft>(() => emptyDraft(exercise, target?.value));
+  const saved = active == null ? undefined : logged.get(active);
+  const savedStamp = saved
+    ? `${saved.weight ?? ""}|${saved.reps ?? ""}|${saved.distance ?? ""}|${saved.durationSec ?? ""}`
+    : "";
+  const template = `${exercise.key}|${exercise.distance ?? ""}|${target?.value ?? ""}`;
+  const loggedRef = useRef(logged);
+  loggedRef.current = logged;
+  const exerciseRef = useRef(exercise);
+  exerciseRef.current = exercise;
 
   useEffect(() => {
-    const existing = active ? logged.get(active) : undefined;
+    if (active == null) return;
+    const row = loggedRef.current.get(active);
+    const planned = parseDistance(exerciseRef.current.distance);
     setDraft(
-      existing
+      row
         ? {
-            weight: existing.weight == null ? "" : String(existing.weight),
-            reps: existing.reps == null ? "" : String(existing.reps),
-            distance: existing.distance == null ? "" : String(existing.distance),
-            duration: existing.durationSec == null ? "" : formatDuration(existing.durationSec),
+            weight: row.weight == null ? "" : String(row.weight),
+            reps: row.reps == null ? "" : String(row.reps),
+            distance: row.distance == null ? "" : String(row.distance),
+            duration: row.durationSec == null ? "" : formatDuration(row.durationSec),
           }
-        : emptyDraft(exercise, target?.value),
+        : emptyDraft(exerciseRef.current, planned?.value),
     );
-  }, [active, exercise, logged, target?.value]);
+  }, [active, savedStamp, template]);
 
   return (
     <section className="card">
@@ -277,8 +316,8 @@ function ExerciseCard({
           onSubmit={() => {
             const rest = !logged.has(active) && active < exercise.sets ? exercise.restSec : undefined;
             void onLog(active, draft, rest).then((ok) => {
-              setEditing(null);
               if (!ok) return;
+              setEditing(null);
               setJustSaved(true);
               window.setTimeout(() => setJustSaved(false), 1200);
             });
@@ -398,8 +437,10 @@ function Stopwatch({ onCapture }: { onCapture: (duration: string) => void }) {
             setRunning(true);
             return;
           }
+          const elapsedNow = started == null ? elapsed : Date.now() - started;
+          setElapsed(elapsedNow);
           setRunning(false);
-          onCapture(label);
+          onCapture(formatDuration(Math.floor(elapsedNow / 1000)));
         }}
       >
         {running ? "Stop" : elapsed ? "Resume" : "Start"}
@@ -472,8 +513,16 @@ function RestTimer({
   useEffect(() => {
     if (left > 0 || finished.current) return;
     finished.current = true;
-    if (localStorage.getItem("hyrox-sound") !== "off") beep();
-    if (navigator.vibrate) navigator.vibrate([180, 80, 180]);
+    try {
+      if (localStorage.getItem("hyrox-sound") !== "off") beep();
+    } catch {
+      // A blocked audio device or private-mode storage should not trap the timer.
+    }
+    try {
+      if (navigator.vibrate) navigator.vibrate([180, 80, 180]);
+    } catch {
+      // Some browsers throw if vibration is unsupported.
+    }
     onDone();
   }, [left, onDone]);
   return (
@@ -511,14 +560,18 @@ function describe(log: SetLog): string {
 }
 
 function beep() {
-  const audio = new AudioContext();
-  const oscillator = audio.createOscillator();
-  const gain = audio.createGain();
-  oscillator.frequency.value = 880;
-  gain.gain.value = 0.04;
-  oscillator.connect(gain);
-  gain.connect(audio.destination);
-  oscillator.start();
-  oscillator.stop(audio.currentTime + 0.16);
-  oscillator.onended = () => void audio.close();
+  try {
+    const audio = new AudioContext();
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.frequency.value = 880;
+    gain.gain.value = 0.04;
+    oscillator.connect(gain);
+    gain.connect(audio.destination);
+    oscillator.start();
+    oscillator.stop(audio.currentTime + 0.16);
+    oscillator.onended = () => void audio.close();
+  } catch {
+    // Autoplay rules can reject the beep. The timer still ends.
+  }
 }

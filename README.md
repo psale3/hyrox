@@ -51,7 +51,7 @@ Every route except `GET /api/health` requires a signed-in viewer. On the publish
 | Method | Path | What it does |
 | --- | --- | --- |
 | GET | `/api/health` | Database reachable? |
-| GET | `/api/today?date=YYYY-MM-DD` | Today's session, warmup, and the week note |
+| GET | `/api/today?date=YYYY-MM-DD` | Today's session (the unfinished one, if there are two), any other sessions that day, warmup, and the week note |
 | GET | `/api/plan` | Phases, week notes, and every session |
 | POST | `/api/plan/reload` | Re-read the YAML. Skips finished or edited sessions |
 | GET | `/api/program` | Race, paces, stations, warmup |

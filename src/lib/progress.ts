@@ -128,7 +128,7 @@ function weekReport(
       return {
         date,
         planned: planned.length > 0,
-        completed: planned.some((session) => session.completed_at),
+        completed: planned.length > 0 && planned.every((session) => session.completed_at),
       };
     });
     const inWeek = sessions.filter((session) => session.session_date >= cursor && session.session_date < addDays(cursor, 7));

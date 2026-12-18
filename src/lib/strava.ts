@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { Pool } from "pg";
 import { STRAVA_CALLBACK_PATH, STRAVA_CLIENT_ID, STRAVA_SCOPES } from "./constants";
+import { withTransaction } from "./db";
 import { HttpError } from "./errors";
 import { pacePerMile } from "./format";
 import { matchRuns } from "./match";
@@ -9,6 +10,7 @@ import type { Block } from "./types";
 
 const TOKEN_URL = "https://www.strava.com/oauth/token";
 const AUTHORIZE_URL = "https://www.strava.com/oauth/authorize";
+const DEAUTHORIZE_URL = "https://www.strava.com/oauth/deauthorize";
 const ACTIVITIES_URL = "https://www.strava.com/api/v3/athlete/activities";
 
 export type StravaStatus = {
@@ -93,8 +95,19 @@ export async function exchangeCode(pool: Pool, origin: string, code: string): Pr
 }
 
 export async function disconnectStrava(pool: Pool): Promise<void> {
-  await pool.query("DELETE FROM strava_links");
-  await pool.query("DELETE FROM strava_connection");
+  const row = await tokenRow(pool);
+  if (row?.access_token) {
+    try {
+      await deauthorize(row.access_token);
+    } catch {
+      // Strava can be down. The phone still needs the tokens forgotten.
+    }
+  }
+  await withTransaction(pool, async (client) => {
+    await client.query("DELETE FROM strava_links");
+    await client.query("DELETE FROM strava_activities");
+    await client.query("DELETE FROM strava_connection");
+  });
 }
 
 export async function syncStrava(pool: Pool): Promise<StravaStatus> {
@@ -165,14 +178,25 @@ async function rematch(pool: Pool): Promise<void> {
       distanceM: Number(activity.distance_m),
     })),
   );
-  await pool.query("DELETE FROM strava_links");
-  for (const link of links) {
-    await pool.query(
-      `INSERT INTO strava_links (session_id, activity_id) VALUES ($1, $2)
-       ON CONFLICT (session_id) DO UPDATE SET activity_id = EXCLUDED.activity_id, matched_at = now()`,
-      [link.sessionId, link.activityId],
-    );
-  }
+  await withTransaction(pool, async (client) => {
+    await client.query("DELETE FROM strava_links");
+    for (const link of links) {
+      await client.query(`INSERT INTO strava_links (session_id, activity_id) VALUES ($1, $2)`, [
+        link.sessionId,
+        link.activityId,
+      ]);
+    }
+  });
+}
+
+async function deauthorize(accessToken: string): Promise<void> {
+  const response = await fetch(DEAUTHORIZE_URL, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ access_token: accessToken }),
+    signal: AbortSignal.timeout(8_000),
+  });
+  await response.text();
 }
 
 async function freshAccessToken(pool: Pool, row: TokenRow, secret: string): Promise<string> {

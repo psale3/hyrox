@@ -16,8 +16,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   return withUser(request, async () => {
-    const body = await readJson(request);
-    const session = await createSession(getPool(), body as { date: string; kind: string; title?: string });
+    const session = await createSession(getPool(), await readJson(request));
     return json(session, 201);
   });
 }

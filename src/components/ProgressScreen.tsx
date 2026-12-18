@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { formatLong } from "../lib/dates";
+import { formatLong, localIsoDate } from "../lib/dates";
 import { formatMiles } from "../lib/format";
 import { api, friendlyError } from "./api";
 import { LineChart } from "./Charts";
+import { LoadError } from "./LoadError";
 
 type Effort = {
   date: string;
@@ -54,23 +55,14 @@ type Progress = {
 };
 
 export function ProgressScreen() {
+  const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  async function load(sync: boolean) {
-    const today = localDate();
-    const report = await api<Progress>(`/api/progress?today=${today}`);
-    setData(report);
-    if (!sync || !report.strava.connected) return;
-    const stale = !report.strava.lastSyncAt || Date.now() - Date.parse(report.strava.lastSyncAt) > 15 * 60_000;
-    if (!stale) return;
-    try {
-      const status = await api<Progress["strava"]>("/api/strava/sync", { method: "POST", body: "{}" });
-      setData({ ...report, strava: status });
-    } catch (caught) {
-      setNotice(friendlyError(caught));
-    }
+  async function refresh() {
+    const today = localIsoDate(new Date());
+    setData(await api<Progress>(`/api/progress?today=${today}`));
   }
 
   useEffect(() => {
@@ -78,10 +70,34 @@ export function ProgressScreen() {
     if (flag === "connected") setNotice("Strava connected.");
     if (flag === "denied") setNotice("Strava connection was cancelled.");
     if (flag === "error") setNotice("Strava didn't connect. Check the secret and try again.");
-    load(true).catch((caught) => setError(friendlyError(caught)));
-  }, []);
+    if (flag === "unavailable") setNotice("The training log can't reach its database.");
+    let cancel = false;
+    const today = localIsoDate(new Date());
+    api<Progress>(`/api/progress?today=${today}`)
+      .then(async (report) => {
+        if (cancel) return;
+        setData(report);
+        setError(null);
+        if (!report.strava.connected) return;
+        const stale = !report.strava.lastSyncAt || Date.now() - Date.parse(report.strava.lastSyncAt) > 15 * 60_000;
+        if (!stale) return;
+        try {
+          await api("/api/strava/sync", { method: "POST", body: "{}" });
+          if (cancel) return;
+          setData(await api<Progress>(`/api/progress?today=${today}`));
+        } catch (caught) {
+          if (!cancel) setNotice(friendlyError(caught));
+        }
+      })
+      .catch((caught) => {
+        if (!cancel) setError(friendlyError(caught));
+      });
+    return () => {
+      cancel = true;
+    };
+  }, [attempt]);
 
-  if (error) return <p className="error">{error}</p>;
+  if (error) return <LoadError message={error} onRetry={() => setAttempt((value) => value + 1)} />;
   if (!data) return <p className="muted">Loading progress…</p>;
   const current = data.weeks.find((week) => data.today >= week.weekOf && data.today < addWeek(week.weekOf));
 
@@ -161,8 +177,8 @@ export function ProgressScreen() {
               {station.efforts.length === 0 ? (
                 <p className="small muted">No time logged yet.</p>
               ) : (
-                station.efforts.slice(-4).map((effort) => (
-                  <p key={`${effort.sessionId}-${effort.detail}`} className="small">
+                station.efforts.slice(-4).map((effort, index) => (
+                  <p key={`${effort.sessionId}-${index}-${effort.detail}`} className="small">
                     <Link href={`/session/${effort.sessionId}`}>{formatLong(effort.date)}</Link> · {effort.detail}
                     {effort.raceDistance ? " · race distance" : ""}
                   </p>
@@ -219,11 +235,7 @@ export function ProgressScreen() {
         ))}
       </section>
 
-      <StravaCard
-        strava={data.strava}
-        onChange={(strava) => setData({ ...data, strava })}
-        onError={setNotice}
-      />
+      <StravaCard strava={data.strava} onRefresh={refresh} onError={setNotice} />
       <p className="small muted">Station charts use race-distance efforts. A lower time is faster.</p>
     </>
   );
@@ -231,28 +243,19 @@ export function ProgressScreen() {
 
 function StravaCard({
   strava,
-  onChange,
+  onRefresh,
   onError,
 }: {
   strava: Progress["strava"];
-  onChange: (strava: Progress["strava"]) => void;
+  onRefresh: () => Promise<void>;
   onError: (message: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
-  async function sync() {
+  async function run(path: string) {
     setBusy(true);
     try {
-      onChange(await api("/api/strava/sync", { method: "POST", body: "{}" }));
-    } catch (caught) {
-      onError(friendlyError(caught));
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function disconnect() {
-    setBusy(true);
-    try {
-      onChange(await api("/api/strava/disconnect", { method: "POST", body: "{}" }));
+      await api(path, { method: "POST", body: "{}" });
+      await onRefresh();
     } catch (caught) {
       onError(friendlyError(caught));
     } finally {
@@ -285,10 +288,10 @@ function StravaCard({
               {activity.sessionId ? " · matched" : ""}
             </p>
           ))}
-          <button className="btn" type="button" disabled={busy} onClick={() => void sync()}>
+          <button className="btn" type="button" disabled={busy} onClick={() => void run("/api/strava/sync")}>
             {busy ? "Syncing…" : "Sync runs"}
           </button>
-          <button className="btn-ghost" type="button" disabled={busy} onClick={() => void disconnect()}>
+          <button className="btn-ghost" type="button" disabled={busy} onClick={() => void run("/api/strava/disconnect")}>
             Disconnect
           </button>
         </>
@@ -303,7 +306,3 @@ function addWeek(weekOf: string): string {
   return date.toISOString().slice(0, 10);
 }
 
-function localDate(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}

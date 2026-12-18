@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, friendlyError } from "./api";
-import { SESSION_KINDS, type Exercise, type SessionKind, type SessionView } from "../lib/types";
+import { SESSION_KINDS, type Block, type Exercise, type SessionKind, type SessionView } from "../lib/types";
 
 export function SessionEditor({
   session,
@@ -18,9 +18,20 @@ export function SessionEditor({
   const [venue, setVenue] = useState(session.venue ?? "");
   const [kind, setKind] = useState<SessionKind>(session.kind);
   const [coachNote, setCoachNote] = useState(session.coachNote ?? "");
-  const [exercises, setExercises] = useState<Exercise[]>(session.blocks.flatMap((block) => block.exercises));
+  const [blocks, setBlocks] = useState<Block[]>(cloneBlocks(session.blocks));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const totalExercises = blocks.reduce((sum, block) => sum + block.exercises.length, 0);
+
+  function begin() {
+    setTitle(session.title);
+    setVenue(session.venue ?? "");
+    setKind(session.kind);
+    setCoachNote(session.coachNote ?? "");
+    setBlocks(cloneBlocks(session.blocks));
+    setError(null);
+    setOpen(true);
+  }
 
   async function save() {
     setBusy(true);
@@ -35,10 +46,11 @@ export function SessionEditor({
           summary: session.summary ?? "",
           coachNote,
           includeWarmup: session.includeWarmup,
-          blocks: [{ name: "Work", exercises }],
+          blocks,
         }),
       });
       onChange(updated);
+      setBlocks(cloneBlocks(updated.blocks));
       setOpen(false);
     } catch (caught) {
       setError(friendlyError(caught));
@@ -60,9 +72,37 @@ export function SessionEditor({
     }
   }
 
+  function updateExercise(blockIndex: number, exerciseIndex: number, patch: Partial<Exercise>) {
+    setBlocks((current) =>
+      current.map((block, index) =>
+        index === blockIndex
+          ? {
+              ...block,
+              exercises: block.exercises.map((exercise, item) =>
+                item === exerciseIndex ? { ...exercise, ...patch } : exercise,
+              ),
+            }
+          : block,
+      ),
+    );
+  }
+
+  function removeExercise(blockIndex: number, exerciseIndex: number) {
+    if (totalExercises <= 1) return;
+    setBlocks((current) =>
+      current
+        .map((block, index) =>
+          index === blockIndex
+            ? { ...block, exercises: block.exercises.filter((_, item) => item !== exerciseIndex) }
+            : block,
+        )
+        .filter((block) => block.exercises.length > 0),
+    );
+  }
+
   if (!open) {
     return (
-      <button className="btn-ghost" type="button" onClick={() => setOpen(true)}>
+      <button className="btn-ghost" type="button" onClick={begin}>
         Edit this session
       </button>
     );
@@ -72,7 +112,8 @@ export function SessionEditor({
     <section className="card stack" id="edit">
       <h2>Edit session</h2>
       <p className="small muted">
-        Saving here marks the session as edited, so a plan-file reload will not overwrite it. To change every week, edit the YAML instead.
+        Saving here marks the session as edited, so a plan-file reload will not overwrite it. Each block stays
+        intact. To change every week, edit the YAML instead.
       </p>
       <label>
         Title
@@ -96,62 +137,143 @@ export function SessionEditor({
         Coach note
         <textarea value={coachNote} onChange={(event) => setCoachNote(event.target.value)} />
       </label>
-      {exercises.map((exercise, index) => (
-        <fieldset key={`${exercise.key}-${index}`} className="stack" style={{ border: "1px solid var(--line)", borderRadius: "0.8rem" }}>
-          <legend>{exercise.name || "Exercise"}</legend>
+      {blocks.map((block, blockIndex) => (
+        <fieldset key={blockIndex} className="stack" style={{ border: "1px solid var(--line)", borderRadius: "0.8rem" }}>
+          <legend>Block {blockIndex + 1}</legend>
           <label>
-            Name
+            Block name
             <input
-              value={exercise.name}
-              onChange={(event) => update(index, { name: event.target.value })}
+              value={block.name}
+              onChange={(event) =>
+                setBlocks((current) =>
+                  current.map((item, index) => (index === blockIndex ? { ...item, name: event.target.value } : item)),
+                )
+              }
             />
           </label>
-          <div className="fields">
-            <label>
-              Sets
-              <input
-                inputMode="numeric"
-                value={exercise.sets}
-                onChange={(event) => update(index, { sets: Number(event.target.value) || 1 })}
-              />
-            </label>
-            <label>
-              Reps
-              <input value={exercise.reps ?? ""} onChange={(event) => update(index, { reps: event.target.value })} />
-            </label>
-            <label>
-              Load
-              <input value={exercise.load ?? ""} onChange={(event) => update(index, { load: event.target.value })} />
-            </label>
-            <label>
-              Distance
-              <input value={exercise.distance ?? ""} onChange={(event) => update(index, { distance: event.target.value })} />
-            </label>
-            <label>
-              Rest seconds
-              <input
-                inputMode="numeric"
-                value={exercise.restSec ?? ""}
-                onChange={(event) => update(index, { restSec: Number(event.target.value) || 0 })}
-              />
-            </label>
-            <label>
-              Log as
-              <select
-                value={exercise.log}
-                onChange={(event) => update(index, { log: event.target.value === "segment" ? "segment" : "strength" })}
+          {block.exercises.map((exercise, exerciseIndex) => (
+            <fieldset
+              key={`${blockIndex}-${exerciseIndex}`}
+              className="stack"
+              style={{ border: "1px solid var(--line)", borderRadius: "0.8rem" }}
+            >
+              <legend>{exercise.name || "Exercise"}</legend>
+              <label>
+                Name
+                <input
+                  value={exercise.name}
+                  onChange={(event) => updateExercise(blockIndex, exerciseIndex, { name: event.target.value })}
+                />
+              </label>
+              <div className="fields">
+                <label>
+                  Sets
+                  <input
+                    inputMode="numeric"
+                    value={exercise.sets}
+                    onChange={(event) => {
+                      if (/^\d+$/.test(event.target.value)) {
+                        const sets = Number(event.target.value);
+                        if (sets >= 1 && sets <= 30) updateExercise(blockIndex, exerciseIndex, { sets });
+                      }
+                    }}
+                  />
+                </label>
+                <label>
+                  Reps
+                  <input
+                    value={exercise.reps ?? ""}
+                    onChange={(event) => updateExercise(blockIndex, exerciseIndex, { reps: event.target.value })}
+                  />
+                </label>
+                <label>
+                  Load
+                  <input
+                    value={exercise.load ?? ""}
+                    onChange={(event) => updateExercise(blockIndex, exerciseIndex, { load: event.target.value })}
+                  />
+                </label>
+                <label>
+                  Distance
+                  <input
+                    value={exercise.distance ?? ""}
+                    onChange={(event) => updateExercise(blockIndex, exerciseIndex, { distance: event.target.value })}
+                  />
+                </label>
+                <label>
+                  Rest seconds
+                  <input
+                    inputMode="numeric"
+                    value={exercise.restSec ?? ""}
+                    onChange={(event) => {
+                      const text = event.target.value;
+                      if (text.trim() === "") {
+                        updateExercise(blockIndex, exerciseIndex, { restSec: undefined });
+                        return;
+                      }
+                      if (/^\d+$/.test(text)) updateExercise(blockIndex, exerciseIndex, { restSec: Number(text) });
+                    }}
+                  />
+                </label>
+                <label>
+                  Log as
+                  <select
+                    value={exercise.log}
+                    onChange={(event) =>
+                      updateExercise(blockIndex, exerciseIndex, {
+                        log: event.target.value === "segment" ? "segment" : "strength",
+                      })
+                    }
+                  >
+                    <option value="strength">Weight and reps</option>
+                    <option value="segment">Time and distance</option>
+                  </select>
+                </label>
+              </div>
+              <label>
+                Pace
+                <input
+                  value={exercise.pace ?? ""}
+                  onChange={(event) => updateExercise(blockIndex, exerciseIndex, { pace: event.target.value })}
+                />
+              </label>
+              <label>
+                Cue
+                <input
+                  value={exercise.cue ?? ""}
+                  onChange={(event) => updateExercise(blockIndex, exerciseIndex, { cue: event.target.value })}
+                />
+              </label>
+              <button
+                className="btn-ghost"
+                type="button"
+                disabled={totalExercises <= 1}
+                onClick={() => removeExercise(blockIndex, exerciseIndex)}
               >
-                <option value="strength">Weight and reps</option>
-                <option value="segment">Time and distance</option>
-              </select>
-            </label>
-          </div>
-          <label>
-            Cue
-            <input value={exercise.cue ?? ""} onChange={(event) => update(index, { cue: event.target.value })} />
-          </label>
-          <button className="btn-ghost" type="button" onClick={() => setExercises(exercises.filter((_, item) => item !== index))}>
-            Remove exercise
+                Remove exercise
+              </button>
+            </fieldset>
+          ))}
+          <button
+            className="btn-secondary"
+            type="button"
+            onClick={() =>
+              setBlocks((current) =>
+                current.map((item, index) =>
+                  index === blockIndex
+                    ? {
+                        ...item,
+                        exercises: [
+                          ...item.exercises,
+                          { key: "", name: "New exercise", log: "strength", sets: 3, reps: "8", restSec: 60 },
+                        ],
+                      }
+                    : item,
+                ),
+              )
+            }
+          >
+            Add exercise
           </button>
         </fieldset>
       ))}
@@ -159,25 +281,34 @@ export function SessionEditor({
         className="btn-secondary"
         type="button"
         onClick={() =>
-          setExercises([
-            ...exercises,
-            { key: "", name: "New exercise", log: "strength", sets: 3, reps: "8", restSec: 60 },
+          setBlocks((current) => [
+            ...current,
+            {
+              name: "Work",
+              exercises: [{ key: "", name: "New exercise", log: "strength", sets: 3, reps: "8", restSec: 60 }],
+            },
           ])
         }
       >
-        Add exercise
+        Add block
       </button>
       {error ? <p className="error">{error}</p> : null}
       <button className="btn" type="button" disabled={busy} onClick={() => void save()}>
         {busy ? "Saving…" : "Save changes"}
+      </button>
+      <button className="btn-ghost" type="button" disabled={busy} onClick={() => setOpen(false)}>
+        Close
       </button>
       <button className="btn-ghost" type="button" disabled={busy} onClick={() => void remove()}>
         Delete session
       </button>
     </section>
   );
+}
 
-  function update(index: number, patch: Partial<Exercise>) {
-    setExercises(exercises.map((exercise, item) => (item === index ? { ...exercise, ...patch } : exercise)));
-  }
+function cloneBlocks(blocks: Block[]): Block[] {
+  return blocks.map((block) => ({
+    name: block.name,
+    exercises: block.exercises.map((exercise) => ({ ...exercise })),
+  }));
 }

@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { formatLong } from "../lib/dates";
+import { formatLong, localIsoDate } from "../lib/dates";
 import type { SessionSummary, SessionView } from "../lib/types";
 import { api, friendlyError } from "./api";
+import { LoadError } from "./LoadError";
 import { SessionLogger } from "./SessionLogger";
 
 type TodayResponse = {
@@ -15,24 +16,37 @@ type TodayResponse = {
   weekNote: string | null;
   warmup: { minutes: string; exercises: string[] };
   session: SessionView | null;
+  alsoToday: SessionSummary[];
   nextSession: SessionSummary | null;
 };
 
 export function TodayScreen() {
+  const [attempt, setAttempt] = useState(0);
   const [date, setDate] = useState<string | null>(null);
   const [data, setData] = useState<TodayResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const today = localDate();
+    const today = localIsoDate(new Date());
+    let cancel = false;
     setDate(today);
+    setError(null);
     api<TodayResponse>(`/api/today?date=${today}`)
-      .then(setData)
-      .catch((caught) => setError(friendlyError(caught)));
-  }, []);
+      .then((next) => {
+        if (!cancel) setData(next);
+      })
+      .catch((caught) => {
+        if (!cancel) setError(friendlyError(caught));
+      });
+    return () => {
+      cancel = true;
+    };
+  }, [attempt]);
 
-  if (error) return <p className="error">{error}</p>;
+  if (error) return <LoadError message={error} onRetry={() => setAttempt((value) => value + 1)} />;
   if (!data || !date) return <p className="muted">Loading today…</p>;
+
+  const alsoToday = data.alsoToday ?? [];
 
   return (
     <>
@@ -44,8 +58,22 @@ export function TodayScreen() {
       </p>
       <p className="muted">{formatLong(data.date)}</p>
       {data.weekNote ? <p className="banner">{data.weekNote}</p> : null}
+      {alsoToday.length > 0 ? (
+        <section className="card">
+          <h2>Also today</h2>
+          {alsoToday.map((item) => (
+            <p key={item.id}>
+              <Link className="tap-link" href={`/session/${item.id}`}>
+                {item.title}
+              </Link>
+              {item.completedAt ? <span className="muted"> · done</span> : null}
+            </p>
+          ))}
+        </section>
+      ) : null}
       {data.session ? (
         <SessionLogger
+          key={data.session.id}
           session={data.session}
           warmup={data.warmup.exercises}
           onChange={(session) => setData({ ...data, session })}
@@ -77,11 +105,4 @@ function countdown(days: number): string {
   if (days === 1) return "Race day is tomorrow";
   if (days === 0) return "Race day";
   return "Race day has passed";
-}
-
-function localDate(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
 }

@@ -13,7 +13,9 @@ export async function GET(request: Request) {
     const program = loadProgram();
     const week = loadWeeks().find((item) => item.weekOf === mondayOf(date));
     const summaries = await listSessions(getPool(), date, date);
-    const session = summaries[0] ? await getSession(getPool(), summaries[0].id) : null;
+    const preferred = summaries.find((item) => !item.completedAt) ?? summaries[0] ?? null;
+    const session = preferred ? await getSession(getPool(), preferred.id) : null;
+    const alsoToday = summaries.filter((item) => item.id !== session?.id);
     const upcoming = session ? null : await nextSession(getPool(), date);
     return json({
       date,
@@ -24,6 +26,7 @@ export async function GET(request: Request) {
       weekLabel: week?.label ?? null,
       weekNote: week?.note ?? null,
       session,
+      alsoToday,
       nextSession: upcoming,
     });
   });

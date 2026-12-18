@@ -24,12 +24,40 @@ export function json(data: unknown, status = 200): Response {
   });
 }
 
+function isPublicHost(value: string): boolean {
+  return (
+    value.length > 0 &&
+    value.length <= 255 &&
+    /^[a-z0-9.-]+(?::\d{1,5})?$|^\[(?:[0-9a-f:]+)\](?::\d{1,5})?$/i.test(value)
+  );
+}
+
+function firstValidHost(header: string | null): string {
+  if (!header) return "";
+  for (const part of header.split(",")) {
+    const candidate = part.trim();
+    if (isPublicHost(candidate)) return candidate;
+  }
+  return "";
+}
+
+function firstValidProto(header: string | null, fallback: "http" | "https"): "http" | "https" {
+  if (!header) return fallback;
+  for (const part of header.split(",")) {
+    const candidate = part.trim().toLowerCase();
+    if (candidate === "http" || candidate === "https") return candidate;
+  }
+  return fallback;
+}
+
 export function publicOrigin(request: Request): string {
   const url = new URL(request.url);
-  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  const host = forwardedHost || request.headers.get("host") || url.host;
-  const proto = forwardedProto || url.protocol.replace(":", "");
+  const forwardedHost = firstValidHost(request.headers.get("x-forwarded-host"));
+  const requestHost = firstValidHost(request.headers.get("host"));
+  const urlHost = isPublicHost(url.host) ? url.host : "";
+  const host = forwardedHost || requestHost || urlHost || "localhost";
+  const fallbackProto = url.protocol === "http:" ? "http" : "https";
+  const proto = firstValidProto(request.headers.get("x-forwarded-proto"), fallbackProto);
   return `${proto}://${host}`;
 }
 
