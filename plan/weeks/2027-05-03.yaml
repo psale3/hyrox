@@ -1,0 +1,318 @@
+# Edit this file to change the plan. Reload it in the app (Plan → Reload plan files).
+# Sessions you have already finished, or edited on the phone, are left alone.
+weekOf: 2027-05-03
+phase: taper
+label: Race week
+note: Wake the body up. Do not train it. The race is Sunday, May 9.
+sessions:
+  - id: 2027-05-03-strength
+    date: 2027-05-03
+    phase: taper
+    kind: strength
+    title: Strength
+    venue: Tonal or gym
+    summary: Squat, hinge, lunge, row, carry. No overhead pressing.
+    coachNote: Two easy sets of the familiar lifts, then stop. You should leave fresher than you
+      arrived. Overhead pressing stays out until the shoulder is cleared. Wall balls only if the
+      throw is pain-free; otherwise squat to a target and log the reps.
+    includeWarmup: true
+    blocks:
+      - name: Strength
+        exercises:
+          - key: goblet-squat
+            name: Goblet squat
+            log: strength
+            sets: 2
+            reps: "6"
+            load: light, nothing heroic
+            restSec: 90
+            cue: Chest tall, elbows point down. Stop if the right shoulder pinches from holding the weight.
+          - key: romanian-deadlift
+            name: Romanian deadlift
+            log: strength
+            sets: 2
+            reps: "6"
+            load: light, nothing heroic
+            restSec: 90
+            cue: Soft knees, bar or dumbbells close to the legs. This is a hinge, not a squat.
+          - key: split-squat
+            name: Split squat
+            log: strength
+            sets: 2
+            reps: 6/side
+            load: light
+            restSec: 75
+            cue: Shorten the stance if the front knee complains. Knee tracks over the middle of the foot.
+          - key: one-arm-row
+            name: One-arm dumbbell row
+            log: strength
+            sets: 2
+            reps: 10/side
+            load: moderate
+            restSec: 75
+            cue: Support the free hand. Pull toward the hip, not the ceiling.
+          - key: band-pull-apart
+            name: Band pull-apart
+            log: strength
+            sets: 2
+            reps: "15"
+            load: light band
+            restSec: 45
+            cue: Arms stay at chest height. Shoulder blades meet. This replaces overhead pressing.
+          - key: suitcase-carry
+            name: Suitcase carry
+            log: strength
+            sets: 2
+            reps: 20 m/side
+            load: light
+            restSec: 60
+            cue: One dumbbell, tall posture, no lean. Race-weight farmers wait for Thursday.
+          - key: side-plank
+            name: Side plank
+            log: strength
+            sets: 2
+            reps: "20"
+            load: seconds each side
+            restSec: 45
+            cue: Hips high. This looks after the hip so the IT band has less to yank on. Knees down is fine.
+  - id: 2027-05-04-run
+    date: 2027-05-04
+    phase: taper
+    kind: run
+    title: Easy run + strides
+    venue: Life Time
+    summary: 2 mi easy, then 4 strides.
+    coachNote: Two easy miles and four strides. That is the whole run.
+    includeWarmup: true
+    blocks:
+      - name: Run
+        exercises:
+          - key: easy-run
+            name: Easy run
+            log: segment
+            sets: 1
+            distance: 2 mi
+            pace: 10:15–11:00/mi
+            cue: Conversational. If you can only get a word out, you are too fast.
+          - key: strides
+            name: Strides
+            log: segment
+            sets: 4
+            distance: 20 sec
+            pace: quick and relaxed
+            restSec: 60
+            cue: Walk back to full recovery. Faster than race pace, never a sprint. Shoulders stay quiet.
+  - id: 2027-05-06-stations
+    date: 2027-05-06
+    phase: taper
+    kind: stations
+    title: Stations
+    venue: Life Time
+    summary: Short station touches. Not for time.
+    coachNote: Two minutes of rhythm on the ski and the rower, a few light sled steps, and a carry.
+      Stop well before you are tired.
+    includeWarmup: true
+    blocks:
+      - name: Stations
+        exercises:
+          - key: skierg
+            name: SkiErg
+            log: segment
+            sets: 2
+            distance: 300 m
+            restSec: 60
+            cue: Smooth. Not for time.
+          - key: row
+            name: Row
+            log: segment
+            sets: 2
+            distance: 300 m
+            restSec: 60
+            cue: Smooth. Not for time.
+          - key: sled-push
+            name: Sled push
+            log: segment
+            sets: 3
+            distance: 15 m
+            restSec: 60
+            cue: Light. Remind the hips what low feels like.
+          - key: sled-pull
+            name: Sled pull
+            log: segment
+            sets: 3
+            distance: 15 m
+            restSec: 60
+            cue: Light. Stay tall.
+          - key: burpee-broad-jump
+            name: Burpee broad jumps
+            log: segment
+            sets: 3
+            distance: 10 m
+            restSec: 60
+            cue: Step down if you need to.
+          - key: farmers-carry
+            name: Farmers carry
+            log: segment
+            sets: 3
+            distance: 20 m
+            restSec: 60
+            cue: Light. Do not test the grip today.
+          - key: sandbag-lunge
+            name: Sandbag lunges
+            log: segment
+            sets: 2
+            distance: 15 m
+            restSec: 60
+            cue: Bodyweight or a light bag.
+          - key: wall-ball
+            name: Squat to a target
+            log: segment
+            sets: 2
+            reps: "8"
+            load: no ball
+            restSec: 60
+            cue: No throw yet. The race is 100 reps at 6 kg, and the shoulder is not ready for overhead.
+              Squat and touch a target at chest height.
+  - id: 2027-05-09-race
+    date: 2027-05-09
+    phase: taper
+    kind: race
+    title: Race day
+    venue: Hyrox
+    summary: Open men. 8 runs, 8 stations. Log the splits.
+    coachNote: Same five physical-therapy exercises, then an 8–10 minute easy jog and two short
+      strides. The guess going in is 1:30–1:50. Start the first run easier than that guess. Use
+      the stopwatch on each piece and hit log when you finish it. Nothing to save yourself for
+      after the wall balls.
+    includeWarmup: true
+    blocks:
+      - name: Run 1 then SkiErg
+        exercises:
+          - key: run-1
+            name: Run 1 · 1 km
+            log: segment
+            sets: 1
+            distance: 1 km
+            pace: 9:45–10:15/mi
+            cue: Race pace is 9:45–10:15 per mile, about 6:05–6:20. Start calmer than you want.
+          - key: skierg
+            name: SkiErg
+            log: segment
+            sets: 1
+            distance: 1000 m
+            restSec: 0
+            cue: 1000 m. Record the split.
+      - name: Run 2 then Sled push
+        exercises:
+          - key: run-2
+            name: Run 2 · 1 km
+            log: segment
+            sets: 1
+            distance: 1 km
+            pace: 9:45–10:15/mi
+            cue: Race pace is 9:45–10:15 per mile, about 6:05–6:20. Start calmer than you want.
+          - key: sled-push
+            name: Sled push
+            log: segment
+            sets: 1
+            distance: 50 m
+            restSec: 0
+            cue: 50 m at 152 kg including the sled.
+      - name: Run 3 then Sled pull
+        exercises:
+          - key: run-3
+            name: Run 3 · 1 km
+            log: segment
+            sets: 1
+            distance: 1 km
+            pace: 9:45–10:15/mi
+            cue: Race pace is 9:45–10:15 per mile, about 6:05–6:20. Start calmer than you want.
+          - key: sled-pull
+            name: Sled pull
+            log: segment
+            sets: 1
+            distance: 50 m
+            restSec: 0
+            cue: 50 m at 103 kg including the sled.
+      - name: Run 4 then Burpee broad jumps
+        exercises:
+          - key: run-4
+            name: Run 4 · 1 km
+            log: segment
+            sets: 1
+            distance: 1 km
+            pace: 9:45–10:15/mi
+            cue: Race pace is 9:45–10:15 per mile, about 6:05–6:20. Start calmer than you want.
+          - key: burpee-broad-jump
+            name: Burpee broad jumps
+            log: segment
+            sets: 1
+            distance: 80 m
+            restSec: 0
+            cue: 80 m. Step the burpee if you need to.
+      - name: Run 5 then Row
+        exercises:
+          - key: run-5
+            name: Run 5 · 1 km
+            log: segment
+            sets: 1
+            distance: 1 km
+            pace: 9:45–10:15/mi
+            cue: Race pace is 9:45–10:15 per mile, about 6:05–6:20. Start calmer than you want.
+          - key: row
+            name: Row
+            log: segment
+            sets: 1
+            distance: 1000 m
+            restSec: 0
+            cue: 1000 m. Record the split.
+      - name: Run 6 then Farmers carry
+        exercises:
+          - key: run-6
+            name: Run 6 · 1 km
+            log: segment
+            sets: 1
+            distance: 1 km
+            pace: 9:45–10:15/mi
+            cue: Race pace is 9:45–10:15 per mile, about 6:05–6:20. Start calmer than you want.
+          - key: farmers-carry
+            name: Farmers carry
+            log: segment
+            sets: 1
+            distance: 200 m
+            restSec: 0
+            cue: 200 m with 2 x 24 kg.
+      - name: Run 7 then Sandbag lunges
+        exercises:
+          - key: run-7
+            name: Run 7 · 1 km
+            log: segment
+            sets: 1
+            distance: 1 km
+            pace: 9:45–10:15/mi
+            cue: Race pace is 9:45–10:15 per mile, about 6:05–6:20. Start calmer than you want.
+          - key: sandbag-lunge
+            name: Sandbag lunges
+            log: segment
+            sets: 1
+            distance: 100 m
+            restSec: 0
+            cue: 100 m with 20 kg.
+      - name: Run 8 then Wall balls
+        exercises:
+          - key: run-8
+            name: Run 8 · 1 km
+            log: segment
+            sets: 1
+            distance: 1 km
+            pace: 9:45–10:15/mi
+            cue: Race pace is 9:45–10:15 per mile, about 6:05–6:20. Start calmer than you want.
+          - key: wall-ball
+            name: Wall balls
+            log: segment
+            sets: 1
+            reps: "100"
+            load: 6 kg only if the throw is pain-free
+            restSec: 60
+            cue: 100 reps at 6 kg. If the shoulder will not throw, squat to a target, log the reps, and
+              finish.

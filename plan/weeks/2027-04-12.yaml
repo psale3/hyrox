@@ -1,0 +1,251 @@
+# Edit this file to change the plan. Reload it in the app (Plan → Reload plan files).
+# Sessions you have already finished, or edited on the phone, are left alone.
+weekOf: 2027-04-12
+phase: peak
+label: Peak
+note: Saturday is a short benchmark, three weeks out. Do not bury yourself. Tuesday and Thursday
+  stay easy.
+sessions:
+  - id: 2027-04-12-strength
+    date: 2027-04-12
+    phase: peak
+    kind: strength
+    title: Strength
+    venue: Tonal or gym
+    summary: Squat, hinge, lunge, row, carry. No overhead pressing.
+    coachNote: Maintenance, and a little less than last week. Overhead pressing stays out until the
+      shoulder is cleared. Wall balls only if the throw is pain-free; otherwise squat to a
+      target and log the reps.
+    includeWarmup: true
+    blocks:
+      - name: Strength
+        exercises:
+          - key: goblet-squat
+            name: Goblet squat
+            log: strength
+            sets: 3
+            reps: "8"
+            load: moderate, 2 reps left
+            restSec: 90
+            cue: Chest tall, elbows point down. Stop if the right shoulder pinches from holding the weight.
+          - key: romanian-deadlift
+            name: Romanian deadlift
+            log: strength
+            sets: 3
+            reps: "8"
+            load: moderate, 2 reps left
+            restSec: 90
+            cue: Soft knees, bar or dumbbells close to the legs. This is a hinge, not a squat.
+          - key: split-squat
+            name: Split squat
+            log: strength
+            sets: 3
+            reps: 8/side
+            load: light
+            restSec: 75
+            cue: Shorten the stance if the front knee complains. Knee tracks over the middle of the foot.
+          - key: one-arm-row
+            name: One-arm dumbbell row
+            log: strength
+            sets: 3
+            reps: 10/side
+            load: moderate
+            restSec: 75
+            cue: Support the free hand. Pull toward the hip, not the ceiling.
+          - key: band-pull-apart
+            name: Band pull-apart
+            log: strength
+            sets: 3
+            reps: "15"
+            load: light band
+            restSec: 45
+            cue: Arms stay at chest height. Shoulder blades meet. This replaces overhead pressing.
+          - key: suitcase-carry
+            name: Suitcase carry
+            log: strength
+            sets: 3
+            reps: 20 m/side
+            load: light
+            restSec: 60
+            cue: One dumbbell, tall posture, no lean. Race-weight farmers wait for Thursday.
+          - key: side-plank
+            name: Side plank
+            log: strength
+            sets: 3
+            reps: "20"
+            load: seconds each side
+            restSec: 45
+            cue: Hips high. This looks after the hip so the IT band has less to yank on. Knees down is fine.
+  - id: 2027-04-13-run
+    date: 2027-04-13
+    phase: peak
+    kind: run
+    title: Easy run + strides
+    venue: Life Time
+    summary: 3 mi easy, then 4 strides.
+    coachNote: Easy day. The quality is elsewhere this week.
+    includeWarmup: true
+    blocks:
+      - name: Run
+        exercises:
+          - key: easy-run
+            name: Easy run
+            log: segment
+            sets: 1
+            distance: 3 mi
+            pace: 10:15–11:00/mi
+            cue: Conversational. If you can only get a word out, you are too fast.
+          - key: strides
+            name: Strides
+            log: segment
+            sets: 4
+            distance: 20 sec
+            pace: quick and relaxed
+            restSec: 60
+            cue: Walk back to full recovery. Faster than race pace, never a sprint. Shoulders stay quiet.
+  - id: 2027-04-14-optional
+    date: 2027-04-14
+    phase: peak
+    kind: optional
+    title: Peloton Zone 2
+    venue: Peloton
+    summary: 30 min optional Zone 2.
+    coachNote: Optional. Skip it if Thursday or the long run needs the legs more. Zone 2 means full
+      sentences the whole time.
+    includeWarmup: true
+    blocks:
+      - name: Ride
+        exercises:
+          - key: zone2-ride
+            name: Zone 2 ride
+            log: segment
+            sets: 1
+            pace: Zone 2
+            cue: 30 minutes, easy enough to talk. This is extra blood flow, not fitness you have to earn.
+  - id: 2027-04-15-stations
+    date: 2027-04-15
+    phase: peak
+    kind: stations
+    title: Stations
+    venue: Life Time
+    summary: Short station touches. Not for time.
+    coachNote: Touch the stations. Save the effort for Saturday's 4 kilometers.
+    includeWarmup: true
+    blocks:
+      - name: Stations
+        exercises:
+          - key: skierg
+            name: SkiErg
+            log: segment
+            sets: 2
+            distance: 300 m
+            restSec: 60
+            cue: Smooth. Not for time.
+          - key: row
+            name: Row
+            log: segment
+            sets: 2
+            distance: 300 m
+            restSec: 60
+            cue: Smooth. Not for time.
+          - key: sled-push
+            name: Sled push
+            log: segment
+            sets: 3
+            distance: 15 m
+            restSec: 60
+            cue: Light. Remind the hips what low feels like.
+          - key: sled-pull
+            name: Sled pull
+            log: segment
+            sets: 3
+            distance: 15 m
+            restSec: 60
+            cue: Light. Stay tall.
+          - key: burpee-broad-jump
+            name: Burpee broad jumps
+            log: segment
+            sets: 3
+            distance: 10 m
+            restSec: 60
+            cue: Step down if you need to.
+          - key: farmers-carry
+            name: Farmers carry
+            log: segment
+            sets: 3
+            distance: 20 m
+            restSec: 60
+            cue: Light. Do not test the grip today.
+          - key: sandbag-lunge
+            name: Sandbag lunges
+            log: segment
+            sets: 2
+            distance: 15 m
+            restSec: 60
+            cue: Bodyweight or a light bag.
+          - key: wall-ball
+            name: Squat to a target
+            log: segment
+            sets: 2
+            reps: "8"
+            load: no ball
+            restSec: 60
+            cue: No throw yet. The race is 100 reps at 6 kg, and the shoulder is not ready for overhead.
+              Squat and touch a target at chest height.
+  - id: 2027-04-17-benchmark
+    date: 2027-04-17
+    phase: peak
+    kind: benchmark
+    title: Benchmark
+    venue: Life Time
+    summary: 4 x 1 km at race pace, then two easy station openers.
+    coachNote: Three weeks out. Sharp, not buried. The long simulation was April 3. Today confirms
+      the run pace and lets you touch a ski and a rower. Stop while you still feel like you
+      could have done more.
+    includeWarmup: true
+    blocks:
+      - name: Sharp
+        exercises:
+          - key: km-repeat
+            name: 1 km at race pace
+            log: segment
+            sets: 4
+            distance: 1 km
+            pace: 9:45–10:15/mi
+            restSec: 60
+            cue: 9:45–10:15 per mile, about 6:05–6:20. Even splits. 60 seconds rest, walking.
+          - key: skierg
+            name: SkiErg
+            log: segment
+            sets: 1
+            distance: 500 m
+            restSec: 120
+            cue: Smooth opener. Not a test.
+          - key: row
+            name: Row
+            log: segment
+            sets: 1
+            distance: 500 m
+            restSec: 0
+            cue: Smooth opener. Then go home.
+  - id: 2027-04-18-long-run
+    date: 2027-04-18
+    phase: peak
+    kind: long-run
+    title: Long run
+    venue: Life Time
+    summary: 4 mi easy. Cap is 6.
+    coachNote: Easy after the short benchmark. Stop the long run if the knee gets sharp. The cap is
+      6 miles.
+    includeWarmup: true
+    blocks:
+      - name: Run
+        exercises:
+          - key: long-run
+            name: Long run
+            log: segment
+            sets: 1
+            distance: 4 mi
+            pace: 10:15–11:00/mi
+            cue: Flat if you can. Slightly quicker cadence, shorter steps, so the IT band is not yanking the
+              knee. Stop if the knee gets sharp and walk home.

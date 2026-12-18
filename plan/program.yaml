@@ -1,0 +1,96 @@
+# Edit this file to change the plan. Reload it in the app (Plan → Reload plan files).
+# Sessions you have already finished, or edited on the phone, are left alone.
+athlete: Pouyan Salehi
+race:
+  name: Hyrox
+  division: Open men
+  date: 2027-05-09
+  estimatedFinish: 1:30–1:50
+  format: 8 x 1 km run, each followed by a station
+paces:
+  - id: easy
+    name: Easy
+    range: 10:15–11:00/mi
+    detail: Conversational. Full sentences.
+  - id: race
+    name: Race
+    range: 9:45–10:15/mi
+    detail: About 6:05–6:20 per kilometer.
+  - id: tempo
+    name: Tempo
+    range: 9:20–9:40/mi
+    detail: Firm, not a sprint. You can say a few words.
+  - id: repeat
+    name: 1 km repeats
+    range: 8:45–9:05/mi
+    detail: Quicker than tempo. Each rep is 1 km, about 5:25–5:40.
+phases:
+  - id: base
+    name: Base
+    start: 2026-12-14
+    end: 2027-01-24
+    focus: Easy running, station shapes, and strength that leaves the shoulder alone.
+  - id: build
+    name: Build
+    start: 2027-01-25
+    end: 2027-03-28
+    focus: Tempo, 1 km repeats, and stations under a little fatigue.
+  - id: peak
+    name: Peak
+    start: 2027-03-29
+    end: 2027-04-25
+    focus: Race-pace work, heavier stations, and an optional Wednesday Zone 2 ride.
+  - id: taper
+    name: Taper
+    start: 2027-04-26
+    end: 2027-05-09
+    focus: Short, sharp, and fresh. The work is already done.
+benchmarks:
+  - 2027-01-02
+  - 2027-01-30
+  - 2027-02-27
+  - 2027-04-03
+  - 2027-04-17
+stations:
+  - key: skierg
+    name: SkiErg
+    race: 1000 m
+  - key: sled-push
+    name: Sled push
+    race: 50 m
+    load: 152 kg including the sled
+  - key: sled-pull
+    name: Sled pull
+    race: 50 m
+    load: 103 kg including the sled
+  - key: burpee-broad-jump
+    name: Burpee broad jumps
+    race: 80 m
+  - key: row
+    name: Row
+    race: 1000 m
+  - key: farmers-carry
+    name: Farmers carry
+    race: 200 m
+    load: 2 x 24 kg
+  - key: sandbag-lunge
+    name: Sandbag lunges
+    race: 100 m
+    load: 20 kg
+  - key: wall-ball
+    name: Wall balls
+    race: 100 reps
+    load: 6 kg
+warmup:
+  minutes: 10–12
+  exercises:
+    - Sternal Swiss ball stretch
+    - Chin tucks
+    - Lying right tricep extension with tubing
+    - Side-lying Swiss ball stretch
+    - Wall-supported squat with left hip shift
+constraints:
+  - Right shoulder, possible rotator cuff. MRI mid-January 2027. No overhead pressing until that
+    is revisited.
+  - Knees can flare from IT band tightness on long runs. Stop if the knee gets sharp. Long runs
+    top out at 6 miles.
